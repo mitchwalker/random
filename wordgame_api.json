@@ -1,0 +1,622 @@
+openapi: 3.0.3
+info:
+  title: Word Guessing Game API
+  description: API for a multiple word guessing game where players try to guess hidden words with limited attempts
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@wordgame.example.com
+
+servers:
+  - url: https://api.wordgame.example.com/v1
+    description: Production server
+  - url: https://staging-api.wordgame.example.com/v1
+    description: Staging server
+
+tags:
+  - name: games
+    description: Game management operations
+  - name: guesses
+    description: Guess submission and validation
+  - name: players
+    description: Player statistics and profiles
+
+paths:
+  /games:
+    post:
+      tags:
+        - games
+      summary: Create a new game
+      description: Initializes a new word guessing game with specified difficulty and word count
+      operationId: createGame
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGameRequest'
+      responses:
+        '201':
+          description: Game created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    get:
+      tags:
+        - games
+      summary: List games
+      description: Retrieve a list of games with optional filtering
+      operationId: listGames
+      parameters:
+        - name: status
+          in: query
+          description: Filter by game status
+          schema:
+            type: string
+            enum: [active, completed, expired]
+        - name: playerId
+          in: query
+          description: Filter by player ID
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of games to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of games to skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: List of games retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameList'
+
+  /games/{gameId}:
+    get:
+      tags:
+        - games
+      summary: Get game details
+      description: Retrieve detailed information about a specific game
+      operationId: getGame
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          description: Unique identifier of the game
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Game details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags:
+        - games
+      summary: Delete a game
+      description: Removes a game from the system
+      operationId: deleteGame
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          description: Unique identifier of the game
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Game deleted successfully
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /games/{gameId}/guesses:
+    post:
+      tags:
+        - guesses
+      summary: Submit a guess
+      description: Submit a word guess for a specific game
+      operationId: submitGuess
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          description: Unique identifier of the game
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuessRequest'
+      responses:
+        '200':
+          description: Guess processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuessResponse'
+        '400':
+          description: Invalid guess
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Game already completed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    get:
+      tags:
+        - guesses
+      summary: Get guess history
+      description: Retrieve all guesses made in a game
+      operationId: getGuesses
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          description: Unique identifier of the game
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Guess history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuessList'
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /games/{gameId}/hint:
+    post:
+      tags:
+        - games
+      summary: Request a hint
+      description: Get a hint for the current game (may cost points or attempts)
+      operationId: requestHint
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          description: Unique identifier of the game
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Hint provided successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hint'
+        '400':
+          description: No hints available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /players/{playerId}:
+    get:
+      tags:
+        - players
+      summary: Get player profile
+      description: Retrieve player statistics and profile information
+      operationId: getPlayer
+      parameters:
+        - name: playerId
+          in: path
+          required: true
+          description: Unique identifier of the player
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Player profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '404':
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /players/{playerId}/statistics:
+    get:
+      tags:
+        - players
+      summary: Get player statistics
+      description: Retrieve detailed statistics for a player
+      operationId: getPlayerStatistics
+      parameters:
+        - name: playerId
+          in: path
+          required: true
+          description: Unique identifier of the player
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerStatistics'
+        '404':
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    CreateGameRequest:
+      type: object
+      required:
+        - difficulty
+        - wordCount
+        - playerId
+      properties:
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+          description: Difficulty level of the game
+        wordCount:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: Number of words to guess
+        maxAttempts:
+          type: integer
+          minimum: 1
+          default: 6
+          description: Maximum number of attempts allowed
+        playerId:
+          type: string
+          description: Unique identifier of the player
+        category:
+          type: string
+          description: Optional category for word selection
+          example: animals
+
+    Game:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier of the game
+        playerId:
+          type: string
+          description: Player identifier
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        wordCount:
+          type: integer
+          description: Total number of words to guess
+        wordsGuessed:
+          type: integer
+          description: Number of words correctly guessed
+        maxAttempts:
+          type: integer
+          description: Maximum attempts allowed
+        attemptsRemaining:
+          type: integer
+          description: Number of attempts remaining
+        status:
+          type: string
+          enum: [active, completed, expired]
+          description: Current status of the game
+        score:
+          type: integer
+          description: Current score
+        words:
+          type: array
+          items:
+            $ref: '#/components/schemas/WordState'
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    WordState:
+      type: object
+      properties:
+        wordIndex:
+          type: integer
+          description: Index of the word in the game
+        length:
+          type: integer
+          description: Length of the word
+        revealed:
+          type: array
+          items:
+            type: string
+            nullable: true
+          description: Array showing revealed letters (null for unrevealed positions)
+        guessed:
+          type: boolean
+          description: Whether the word has been fully guessed
+        category:
+          type: string
+          description: Optional category hint
+
+    GuessRequest:
+      type: object
+      required:
+        - word
+        - wordIndex
+      properties:
+        word:
+          type: string
+          minLength: 1
+          description: The guessed word
+        wordIndex:
+          type: integer
+          minimum: 0
+          description: Index of the word being guessed
+
+    GuessResponse:
+      type: object
+      properties:
+        correct:
+          type: boolean
+          description: Whether the guess was correct
+        wordIndex:
+          type: integer
+          description: Index of the word guessed
+        feedback:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterFeedback'
+          description: Detailed feedback for each letter
+        attemptsRemaining:
+          type: integer
+          description: Remaining attempts after this guess
+        gameStatus:
+          type: string
+          enum: [active, completed, expired]
+          description: Updated game status
+        score:
+          type: integer
+          description: Updated score
+        message:
+          type: string
+          description: Feedback message
+
+    LetterFeedback:
+      type: object
+      properties:
+        letter:
+          type: string
+          maxLength: 1
+          description: The guessed letter
+        position:
+          type: integer
+          description: Position in the word (0-indexed)
+        status:
+          type: string
+          enum: [correct, present, absent]
+          description: Status of the letter (correct position, present but wrong position, or absent)
+
+    Hint:
+      type: object
+      properties:
+        wordIndex:
+          type: integer
+          description: Index of the word for which the hint is provided
+        hint:
+          type: string
+          description: The hint text
+        hintType:
+          type: string
+          enum: [definition, category, letter, length]
+          description: Type of hint provided
+        cost:
+          type: integer
+          description: Number of points or attempts deducted for this hint
+
+    GameList:
+      type: object
+      properties:
+        games:
+          type: array
+          items:
+            $ref: '#/components/schemas/Game'
+        total:
+          type: integer
+          description: Total number of games matching the query
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    GuessList:
+      type: object
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        guesses:
+          type: array
+          items:
+            type: object
+            properties:
+              word:
+                type: string
+              wordIndex:
+                type: integer
+              correct:
+                type: boolean
+              timestamp:
+                type: string
+                format: date-time
+              feedback:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LetterFeedback'
+
+    Player:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the player
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+        totalGames:
+          type: integer
+        gamesWon:
+          type: integer
+        totalScore:
+          type: integer
+
+    PlayerStatistics:
+      type: object
+      properties:
+        playerId:
+          type: string
+        totalGames:
+          type: integer
+          description: Total number of games played
+        gamesWon:
+          type: integer
+          description: Number of games won
+        gamesLost:
+          type: integer
+          description: Number of games lost
+        winRate:
+          type: number
+          format: float
+          description: Win rate percentage
+        averageScore:
+          type: number
+          format: float
+          description: Average score per game
+        totalScore:
+          type: integer
+          description: Cumulative score across all games
+        averageAttemptsUsed:
+          type: number
+          format: float
+          description: Average number of attempts used per game
+        bestStreak:
+          type: integer
+          description: Longest winning streak
+        currentStreak:
+          type: integer
+          description: Current winning streak
+        difficultyStats:
+          type: object
+          properties:
+            easy:
+              $ref: '#/components/schemas/DifficultyStats'
+            medium:
+              $ref: '#/components/schemas/DifficultyStats'
+            hard:
+              $ref: '#/components/schemas/DifficultyStats'
+
+    DifficultyStats:
+      type: object
+      properties:
+        played:
+          type: integer
+        won:
+          type: integer
+        winRate:
+          type: number
+          format: float
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Human-readable error message
+        details:
+          type: object
+          additionalProperties: true
+          description: Additional error details
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - BearerAuth: []
